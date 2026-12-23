@@ -1007,6 +1007,40 @@
       \verb 10.1186/s12888-025-06813-4
       \endverb
     \endentry
+    \entry{khan2026bpdqac}{misc}{}{}
+      \name{author}{1}{}{%
+        {{hash=c4bdf79051d077aae786a58fd9c5ecb7}{%
+           family={Khan},
+           familyi={K\bibinitperiod},
+           given={S.\bibnamedelimi S.},
+           giveni={S\bibinitperiod\bibinitdelim S\bibinitperiod}}}%
+      }
+      \strng{namehash}{c4bdf79051d077aae786a58fd9c5ecb7}
+      \strng{fullhash}{c4bdf79051d077aae786a58fd9c5ecb7}
+      \strng{fullhashraw}{c4bdf79051d077aae786a58fd9c5ecb7}
+      \strng{bibnamehash}{c4bdf79051d077aae786a58fd9c5ecb7}
+      \strng{authorbibnamehash}{c4bdf79051d077aae786a58fd9c5ecb7}
+      \strng{authornamehash}{c4bdf79051d077aae786a58fd9c5ecb7}
+      \strng{authorfullhash}{c4bdf79051d077aae786a58fd9c5ecb7}
+      \strng{authorfullhashraw}{c4bdf79051d077aae786a58fd9c5ecb7}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{howpublished}{Hugging Face}
+      \field{note}{[Dataset]}
+      \field{title}{{BPDQAC}}
+      \field{year}{2026}
+      \verb{doi}
+      \verb 10.57967/hf/9668
+      \endverb
+      \verb{urlraw}
+      \verb https://huggingface.co/datasets/ShadmanShafeen/BPDQAC
+      \endverb
+      \verb{url}
+      \verb https://huggingface.co/datasets/ShadmanShafeen/BPDQAC
+      \endverb
+    \endentry
     \entry{singh2020framework}{inproceedings}{}{}
       \name{author}{7}{}{%
         {{hash=b87c91a329f0d59dc6c491d777fdf48f}{%
@@ -1261,8 +1295,8 @@
       \strng{authornamehash}{9e4e46e40941ffdee2238ffbd3dad879}
       \strng{authorfullhash}{b20c76a43bfe4002b28650b9a1cbc8a1}
       \strng{authorfullhashraw}{b20c76a43bfe4002b28650b9a1cbc8a1}
-      \field{sortinit}{1}
-      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{booktitle}{2020 23rd International Conference on Computer and Information Technology (ICCIT)}
@@ -1835,8 +1869,8 @@
       \strng{authornamehash}{40d1d4520370fa51951db29b3f1480f2}
       \strng{authorfullhash}{12979bf0164e8435264cf6a4530318f0}
       \strng{authorfullhashraw}{12979bf0164e8435264cf6a4530318f0}
-      \field{sortinit}{2}
-      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{booktitle}{Proceedings of Interspeech 2020}
@@ -2247,8 +2281,8 @@
       \strng{authornamehash}{251c18d52d45ae7d74601f8476d4aa3a}
       \strng{authorfullhash}{0b8cf4ff7216f68319633e162ddf4c5c}
       \strng{authorfullhashraw}{0b8cf4ff7216f68319633e162ddf4c5c}
-      \field{sortinit}{4}
-      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{journaltitle}{arXiv preprint arXiv:2306.05083}
@@ -2277,8 +2311,8 @@
       \strng{authornamehash}{1ebdf73a15f754fa965b0dc27a97ff96}
       \strng{authorfullhash}{1ebdf73a15f754fa965b0dc27a97ff96}
       \strng{authorfullhashraw}{1ebdf73a15f754fa965b0dc27a97ff96}
-      \field{sortinit}{4}
-      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{journaltitle}{arXiv preprint arXiv:2504.00584}
@@ -2467,8 +2501,8 @@
       \strng{authornamehash}{3c2670ad8954343917d3fd0384a23703}
       \strng{authorfullhash}{3c2670ad8954343917d3fd0384a23703}
       \strng{authorfullhashraw}{3c2670ad8954343917d3fd0384a23703}
-      \field{sortinit}{6}
-      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{journaltitle}{Psychometrika}

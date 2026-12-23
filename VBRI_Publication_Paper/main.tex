@@ -21,7 +21,7 @@
 \usepackage{enumitem}
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc,fit,backgrounds}
-
+% test adding another test
 \usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
 \addbibresource{references.bib}
 \providecommand{\citealp}[1]{\cite{#1}}
@@ -31,6 +31,7 @@
 
 \newcommand{\vbri}{VBRI}
 \newcommand{\bpdqac}{BPDQAC}
+\newcommand{\rev}[1]{\textcolor{red}{#1}}
 \newcommand{\dsmv}{DSM-5}
 \definecolor{ftblue}{HTML}{2A78D6}
 \definecolor{vborange}{HTML}{EB6834}
@@ -39,10 +40,13 @@
 }}
 
 \author[1]{Mehedi Hasan Moon\thanks{mehedi.hasan.moon@ict.mist.ac.bd}}
+\author[1]{Shadman Shafeen Khan\thanks{shadmanshafeen@gmail.com}}
+\author[1]{Nusrat Sharmin\thanks{nusrat.sharmin@gmail.com}}
 \author[1]{Md.\ Mahbubur Rahman}
 \affil[1]{Department of Computer Science and Engineering, Military Institute of Science and Technology,
 Mirpur Cantonment, Dhaka 1216, Bangladesh}
 \date{\today}
+
 
 \begin{document}
 \maketitle
@@ -51,28 +55,22 @@ Mirpur Cantonment, Dhaka 1216, Bangladesh}
 % ABSTRACT
 % =============================================================================
 \begin{abstract}
-Fine-tuning a pretrained language model is now the usual way to build a text classifier. Large
-language models (LLMs) are also used for the same job. Both routes need heavy computing, task-specific
-weights and special hardware. This limits their use in low-resource clinical settings. We ask a
-simple question: for a classification task, do we really need to fine-tune a model, or can a
-frozen embedding model with semantic search do the job? We test this on borderline personality
+Fine-tuning a pretrained language model is now the usual way to build a text classifier. But it require heavy computing and expensive hardware. This limits their use in low-resource clinical settings just like Bangladesh. We ask a
+simple question: for a classification task, do we really need to fine-tune a model, or can
+semantic search do the job? We test this on borderline personality
 disorder (BPD) screening. We use \bpdqac{}, a dataset of 3,258 expert-annotated question--answer
-pairs from 362 participants. Each participant answered nine open-ended questions based on the
+pairs. Each participant answered nine open-ended questions based on the
 \dsmv{} Criterion A symptoms. We compare eight fine-tuned encoder models (60M to 184M parameters)
 with a training-free method that we call Vector-Based Retrieval Inference (\vbri{}). \vbri{}
 encodes labelled answers once with a frozen embedding model (\texttt{bge-base-en-v1.5}). It keeps
 them in nine criterion-specific, class-balanced vector databases. A new answer is labelled by
-similarity-weighted $k$-nearest-neighbour voting. On the same 333 held-out answers, the best
-fine-tuned model (ModernBERT) reaches 85.89\% accuracy and 86.57\% BPD sensitivity. \vbri{} needs
-no training. It reaches 72.67\% accuracy and 85.07\% BPD sensitivity (57 of 67 BPD answers, against
-58 for ModernBERT). With a rule-based suicide-attempt check, it reaches 86.57\%. \vbri{} builds its
-index in 12 seconds instead of minutes of GPU training. Its index takes 12.4\,MB, while a fine-tuned
+similarity-weighted $k$-nearest-neighbour voting. The best
+fine-tuned model (ModernBERT) reaches 85.89\% accuracy and 86.57\% BPD sensitivity. Where \vbri{} reaches 72.67\% accuracy and 85.07\% BPD sensitivity (57 of 67 BPD answers, against
+58 for ModernBERT) without any
+training. \vbri{} builds its
+index in 12 seconds instead of \rev{3 to 18 minutes} of GPU training. Its index takes 12.4\,MB, while a fine-tuned
 checkpoint takes 264 to 596\,MB. It answers in 2.4\,ms per response and shows the stored answers
-behind every decision. Two design choices matter most. Isolating each criterion in its own database
-removes the 35.7\% cross-criterion contamination of a single pooled index. Balancing each database
-makes the vote fair. Fine-tuning is still better for overall accuracy. But semantic search over an
-embedding index is a cheaper and more transparent option when high sensitivity, fast updates and
-limited hardware are the main needs.
+behind every decision. It Competes with fine-tuned models in time, hardware, storage and explainability.
 \end{abstract}
 
 \noindent\textbf{Keywords:} text classification, sentence embeddings, semantic search, vector
@@ -84,168 +82,62 @@ borderline personality disorder, clinical NLP, resource-constrained deployment.
 % =============================================================================
 \section{Introduction}\label{sec:intro}
 
-Text classification is a core task in natural language processing (NLP). In health care, it helps
-to sort patient messages, flag risk in clinical notes and screen people for mental health problems.
-One recipe now dominates. Take a pretrained transformer such as BERT~\cite{devlin2019bert}. Then
-fine-tune all of its weights on labelled examples. More recently, large language models (LLMs) have
-joined in. They are prompted directly, or fine-tuned, for mental health
-prediction~\cite{yang2024mentallama,xu2024mental,guo2024llmreview}. Behind all of this sits one
-assumption: a classifier must be \emph{trained} for every new task.
+Text classification is a core branch in natural language processing (NLP). In health care, it helps to identify risky clinical information and predict mental health problems. A common approach is to train a pretrained transformer model such as BERT~\cite{devlin2019bert} using labelled data. Recently, large language models (LLMs) are used. They are directly prompted or fine tuned for mental health prediction~\cite{yang2024mentallama,xu2024mental,guo2024llmreview}. But these approaches share the same idea that a model needs to be trained for every new classification task.
 
-This assumption has a cost. Fine-tuning needs a GPU and many hours of trial and error. Class
-imbalance and overfitting must be handled with care. Every task gives a new set of weights. These
-must be stored, versioned and retrained when the labels or the data change. The energy and money
-cost of training is a known concern in NLP~\cite{strubell2019energy,schwartz2020green}. LLMs make
-it worse. They have billions of parameters and often run on remote servers. They also raise privacy
-questions when the input is clinical text~\cite{guo2024llmreview}. And they do not clearly win.
-Several studies show that small fine-tuned encoders still beat zero-shot and few-shot LLMs on text
-classification~\cite{bucher2024finetuned,edwards2024icl}. In mental health, zero-shot ChatGPT did
-poorly on suicidality detection~\cite{lamichhane2023chatgpt}.
+There are costs associated with this approach. Fine-tuning needs high GPU computation with proper handling of class imbalance and overfitting. A new set of weights are given for every task which must be stored and retrained when the labels or the data are changed. There is recognised expense associated with model training~\cite{strubell2019energy,schwartz2020green}. LLMs increase it further because of billions of parameters and remote server operation. It can also create privacy issues as clinical information is sensitive~\cite{guo2024llmreview}. Moreover, it is not guaranteed that they are perfect. Several studies show that small fine-tuned encoders can beat zero-shot and few-shot LLMs on text classification~\cite{bucher2024finetuned,edwards2024icl}. In mental health, zero-shot ChatGPT performed badly for predicting suicidality~\cite{lamichhane2023chatgpt}.
 
-There is a third option, and it is often missed. Sentence embedding models turn text into dense
-vectors. Texts with similar meaning land close together~\cite{reimers2019sbert,xiao2023cpack,muennighoff2023mteb}.
-This is the idea behind semantic search and retrieval-augmented generation
-(RAG)~\cite{karpukhin2020dpr,lewis2020rag}. Now think of a new patient answer. If it sits close to
-many earlier answers that experts marked as BPD-indicative, we can give it the same label. No
-gradient update is needed. The ``model'' is a frozen encoder plus a small database of labelled
-vectors. We can update it by adding rows. It runs on modest hardware. Each decision can be explained
-by showing the stored answers behind it. A recent clinical study found that text embeddings with a
-light classifier detected depression in patient narratives better than GPT-4o~\cite{lho2025jama}.
+Another approach like sentence embedding can be applied here which turns text into dense vectors. Texts with similar meaning are kept close together~\cite{reimers2019sbert,xiao2023cpack,muennighoff2023mteb}. This is the core idea behind semantic search and retrieval-augmented generation (RAG)~\cite{karpukhin2020dpr,lewis2020rag}. If a new patient's answer is close to earlier answers that experts marked as BPD-indicative, it can be given the same label without weight update. The model acts as a frozen encoder along with a small database of labelled vectors. It can be updated by adding rows. It runs on moderate hardware. Each decision can be explained by showing the stored answers behind it. A recent clinical study found that text embeddings with a light classifier detected depression in patient narratives better than GPT-4o~\cite{lho2025jama}.
 
-The setting of this study makes these points important. Borderline personality disorder is a severe
-condition. It shows as unstable relationships, unstable self-image and unstable emotions, together
-with impulsive behaviour~\cite{dsm}. The median prevalence in the general population is about 1.6\%.
-It rises to around 10\% in outpatient clinics and 20\% in psychiatric inpatients~\cite{dsm}. Between
-40\% and 85\% of people with BPD attempt suicide, and up to 10\% die by
-suicide~\cite{paris2001,stone1990,oumaya2008}. Diagnosis usually needs an interview with a licensed
-clinician and tools such as the MSI-BPD~\cite{zanarini2003}. Access is a problem. In Bangladesh,
-about 90\% of people with a mental health condition do not get treatment~\cite{huque2025}. A
-screening tool for this setting must be cheap to build and run. It must be easy to update. It must
-be clear to clinicians. And it should run locally, so that sensitive answers never leave the clinic.
+These are key issues in this research topic. A person with a borderline personality disorder has unstable interpersonal connections, identity, feelings and engages in impulsive behaviours~\cite{dsm}. Overall rate in the general population is approximately 1.6\% which rises to around 10\% in outpatients and around 20\% in psychiatric inpatients~\cite{dsm}. Around 40\% to 85\% people with BPD attempt suicide and up to 10\% die by suicide~\cite{paris2001,stone1990,oumaya2008}. A licensed clinician with professional tools such as MSI-BPD~\cite{zanarini2003} is needed to diagnose this properly. Very few people in Bangladesh with mental illness receive treatment~\cite{huque2025}. Any screening tool to be used here must be inexpensive and easy to build and run. It also needs to be clear to clinicians and must be kept locally to protect sensitive answers.
 
-So we ask a direct question. \textbf{Do we really need to fine-tune a language model to classify
-clinical text, or can semantic search over a frozen embedding model do the job?} We answer it on
-\bpdqac{}, a dataset of expert-labelled answers to structured BPD interview questions. We run a
-controlled, head-to-head test of two paradigms. Both use the same data and the same test set.
-Paradigm A is a set of fine-tuned transformer encoders. Paradigm B is a training-free retrieval
-classifier that we call Vector-Based Retrieval Inference (\vbri{}).
+So we ask a direct question. Do we really need to fine-tune a language model to classify clinical text, or can semantic search over a frozen embedding model do the job? We answer it on \bpdqac{}\rev{~\cite{khan2026bpdqac}}, a set of answers to BPD interview questions, labelled by experts. We compare two methods where both use the same training and test sets. Method A consists of fine-tuned transformer encoders. Method B is a retrieval-based classifier which we call Vector-Based Retrieval Inference (\vbri{}).
 
-The objectives of this work are:
-\begin{enumerate}[leftmargin=*,itemsep=2pt]
-  \item To compare fine-tuned encoders with retrieval methods on the same held-out clinical answers
-        in terms of effectiveness, training time, inference time and storage.
-  \item To develop \vbri{}, a training-free classifier that uses a frozen embedding model and nine
-        criterion-isolated, class-balanced vector databases.
-  \item To analyse why naive semantic search fails and to test, through a $2\times2$ ablation,
-        whether criterion isolation and class balancing fix it.
-  \item To assess the trade-off between fine-tuning and \vbri{} in accuracy, cost, ease of update
-        and explainability.
-\end{enumerate}
-
-The paper is organised as follows. Section~\ref{sec:lit} reviews related work and states the
-research gap. Section~\ref{sec:dataset} describes the dataset. Section~\ref{sec:method} explains
-both methods and the reasons behind each decision. Section~\ref{sec:results} gives the results.
-Section~\ref{sec:discussion} discusses what they mean and where they stop. Section~\ref{sec:conclusion}
-concludes.
+\rev{This work has four objectives: (i) to compare fine-tuned encoders with retrieval methods on the
+same held-out clinical answers in terms of effectiveness, training time, inference time and storage;
+(ii) to develop \vbri{}, a training-free classifier that uses a frozen embedding model and nine
+criterion-isolated, class-balanced vector databases; (iii) to analyse why naive semantic search
+fails and to test, through a $2\times2$ ablation, whether criterion isolation and class balancing
+fix it; and (iv) to assess the trade-off between fine-tuning and \vbri{} in accuracy, cost, ease of
+update and explainability.}
 
 % =============================================================================
 % 2. LITERATURE REVIEW
 % =============================================================================
 \section{Literature Review}\label{sec:lit}
 
-This section follows the path that leads to our question. First, we show how mental health text
-classification came to rely on trained and fine-tuned models. Then we look at what LLMs add, and
-what they cost. Last, we review the embedding and retrieval methods that make a training-free
-option possible.
+ First, we show how mental health text classification came to rely on trained and fine-tuned models. Then we look at what LLMs add, and what they cost. Last, we review the embedding and retrieval methods that make a training-free option possible.
 
 \subsection{Mental health text classification: from feature engineering to fine-tuning}
 
-Early work detected psychological states from social media posts with classical classifiers. Singh
-et al.~\cite{singh2020framework} used NLP preprocessing with Logistic Regression, Support Vector
-Machines, Na\"{i}ve Bayes and Decision Trees to detect antisocial behaviour on Twitter. A review by
-Harrigian et al.~\cite{harrigian2021state} listed 102 social media mental health datasets. Most came
-from Twitter and Reddit. Most studied depression and suicidal ideation. Most used self-reported
-labels. These models relied on hand-made features. They struggled with subtle language.
+Early studies used traditional classifiers to identify psychological states from social media posts. Singh et al.~\cite{singh2020framework} applied NLP preprocessing with Logistic Regression, Support Vector Machines, Na\"{i}ve Bayes and Decision Trees to detect antisocial behaviour on Twitter. Harrigian et al.~\cite{harrigian2021state} reviewed 102 social media datasets focused on mental health. Most were drawn from Twitter and Reddit, examined depression or suicidal ideation and based on self reported labels. These models depend on manually handled features, making subtle language difficult to capture.
 
-Transformers changed this. Dinu and Moldovan~\cite{dinu2021automatic} fine-tuned BERT, RoBERTa and
-XLNet on general Reddit posts and reached up to 81\% accuracy. Jiang et
-al.~\cite{jiang-etal-2020-detection} used contextual BERT representations on 17.5 million posts
-from users with eight disorders. Haque et al.~\cite{suicidalideationtransformers2020} reported
-95.21\% accuracy with RoBERTa for suicidal ideation. Domain-adapted models followed. PsychBERT was
-pretrained on mental health literature and social media~\cite{vajre2021psychbert}. MentalBERT and
-MentalRoBERTa were pretrained on mental health subreddits~\cite{ji2022mentalbert}. BERT-based models
-were also used for early self-harm detection~\cite{martinez2022early}. Reviews of this period agree
-on two points~\cite{zhang2022natural,montejo2024survey,greco2023transformer}. Transformers dominate.
-And most are trained on social media data with weak labels and little clinical validation. In every
-case, a new task meant a new round of training.
+\rev{Transformer models changed this picture, because they learn the meaning of words from their context instead of relying on hand-made features.} Dinu and Moldovan~\cite{dinu2021automatic} fine-tuned BERT, RoBERTa and XLNet on general Reddit posts and achieved up to 81\% accuracy. Jiang et al.~\cite{jiang-etal-2020-detection} used contextual BERT representations on 17.5 million posts from users with eight disorders. Haque et al.~\cite{suicidalideationtransformers2020} reported 95.21\% accuracy using RoBERTa to detect suicidal ideation. Domain specific models came next: PsychBERT was pretrained on mental health literature and social media~\cite{vajre2021psychbert}, while MentalBERT and MentalRoBERTa were pretrained on mental health subreddits~\cite{ji2022mentalbert}. BERT based models were also used for early self harm detection~\cite{martinez2022early}. Reviews of this period pointed two conclusions~\cite{zhang2022natural,montejo2024survey,greco2023transformer}: Transformers dominate and most models rely on social media data, weak labels and limited clinical validation. Each new task still required a new round of training.
 
 \subsection{Personality disorder and BPD detection}
 
-Work on personality disorders follows the same pattern. Jain et al.~\cite{jain2024} fine-tuned BERT
-to classify four personality disorders and reached 74.7\% accuracy. Ellouze and
-Belguith~\cite{ellouze2022hybrid,ellouze2022deep} combined CNN, BiLSTM and SVM layers to detect
-personality disorders from tweets (F1 of 84\%). They later reviewed the move from classical to deep
-models~\cite{ellouze2024artificial}. Baqasah et al.~\cite{baqasah2024personality} trained LSTMs on
-social media text and reached 89\% accuracy.
+Research on personality disorders has followed a similar path. Jain et al.~\cite{jain2024} fine tuned BERT to classify four personality disorders and achieved 74.7\% accuracy. Ellouze and Belguith~\cite{ellouze2022hybrid,ellouze2022deep} combined CNN, BiLSTM and SVM layers to detect personality disorders from tweets (F1 of 84\%). After that they reviewed the shift from classical approaches to deep learning models~\cite{ellouze2024artificial}. Baqasah et al.~\cite{baqasah2024personality} trained LSTMs on social media posts and reported 89\% accuracy.
 
-Studies on BPD itself are rare. MindTime analysed diary entries with SVM and LSTM classifiers and
-reached about 90\% accuracy~\cite{khazbak2021mindtime}. Wang et al.~\cite{wang2020learning} used
-language and speech features from 50 non-clinical interviews to separate BPD, bipolar disorder and
-healthy controls (AUROC 0.733). None of these studies used answers to structured diagnostic
-questions. All of them trained a model for the task.
+Studies specifically on BPD are limited. MindTime used SVM and LSTM classifiers to analyse diary entries and achieved around 90\% accuracy~\cite{khazbak2021mindtime}. Wang et al.~\cite{wang2020learning} combined language and speech features from 50 non-clinical interviews to distinguish BPD, bipolar disorder and healthy controls (AUROC 0.733). None of these studies were made based on answers to structured diagnostic questions and all of them trained a model for the task.
 
 \subsection{Large language models for mental health: power and price}
 
-LLMs promised to remove task-specific training. MentaLLaMA~\cite{yang2024mentallama} was
-instruction-tuned on 105,000 samples. It gives predictions with explanations. Mental-LLM~\cite{xu2024mental}
-showed that instruction fine-tuning improves LLMs a lot on mental health prediction. A systematic
-review~\cite{guo2024llmreview} found promising results. It also found unstable outputs,
-hallucinations, weak privacy control and ethical risks.
+LLMs were expected to eliminate the need for task specific training. Yet MentaLLaMA~\cite{yang2024mentallama} was instruction tuned using 105,000 samples and produces predictions along with explanations. Mental-LLM~\cite{xu2024mental} found that instruction fine tuning can improve LLM performance on mental health prediction. A systematic review~\cite{guo2024llmreview} reported promising results but also highlighted inconsistent outputs, hallucinations, limited privacy control and ethical concerns.
 
-On classification itself, the evidence is mixed. Zero-shot ChatGPT reached an F1 of only 0.37 on
-suicidality detection~\cite{lamichhane2023chatgpt}. Across many general benchmarks, fine-tuned
-``small'' models such as RoBERTa still beat zero-shot GPT-3.5, GPT-4 and Claude
-Opus~\cite{bucher2024finetuned}. Fine-tuning a smaller model also beats few-shot prompting of a
-larger one~\cite{edwards2024icl}. So LLMs have not removed the need for training. They usually
-add the fine-tuning of an even bigger model. Parameter-efficient methods such as
-LoRA~\cite{hu2022lora} make this cheaper, but they do not make it go away.
+When it comes to classification, the evidence is mixed. Zero-shot ChatGPT obtained an F1 score of just 0.37 for detecting suicidality~\cite{lamichhane2023chatgpt}. Fine tuned small models such as RoBERTa can still beat zero-shot GPT-3.5, GPT-4 and Claude Opus based on general benchmarks~\cite{bucher2024finetuned}. Fine tuning a smaller model can also beat a larger model with a few-shot prompting~\cite{edwards2024icl}. In other words, LLMs haven't eliminated the need for training, rather they often mean fine tuning a larger model. Parameter efficient techniques such as LoRA~\cite{hu2022lora} reduce the cost but they don't remove it.
 
 \subsection{Embedding models, semantic search and training-free classification}
 
-A separate line of work produced embedding models that are useful without task-specific training.
-Sentence-BERT~\cite{reimers2019sbert} made it practical to compare sentences with cosine similarity.
-Later models such as BGE~\cite{xiao2023cpack} learned from large and varied sets of text pairs.
-The Massive Text Embedding Benchmark (MTEB)~\cite{muennighoff2023mteb} tests such models on
-retrieval, clustering and classification. For classification, it trains a simple classifier on top
-of frozen embeddings. Dense retrieval~\cite{karpukhin2020dpr}, fast similarity search with
-FAISS~\cite{johnson2019faiss} and retrieval-augmented generation~\cite{lewis2020rag} made vector
-databases a standard part of NLP systems.
+A separate research method produces embedding models that are useful without the need of task specific training. Sentence-BERT~\cite{reimers2019sbert} compared sentences with cosine similarity while later models such as BGE~\cite{xiao2023cpack} learned from large, diverse collections of text pairs. The Massive Text Embedding Benchmark (MTEB)~\cite{muennighoff2023mteb} evaluates these models on retrieval, clustering and classification tasks. For classification, it trains a simple classifier on frozen embeddings. Dense retrieval~\cite{karpukhin2020dpr}, fast similarity search with FAISS~\cite{johnson2019faiss} and retrieval augmented generation~\cite{lewis2020rag} made vector databases a standard component of NLP systems.
 
-Nearest-neighbour ideas also have a long history. $k$NN-LM showed that stored neighbours improve
-language modelling~\cite{khandelwal2020knnlm}. Deep $k$-Nearest Neighbours used neighbours to make
-predictions easier to interpret~\cite{papernot2018dknn}. Li et al.~\cite{li2023revisitknn} showed
-that $k$NN improves and calibrates fine-tuned language models. SetFit~\cite{tunstall2022setfit}
-reaches strong few-shot results by adapting a sentence encoder with contrastive learning. But it
-still trains the encoder and a classification head.
+$k$NN-LM showed that retrieving stored neighbours can improve language modelling~\cite{khandelwal2020knnlm}. Deep $k$-Nearest Neighbours used them to make predictions more interpretable~\cite{papernot2018dknn}. Li et al.~\cite{li2023revisitknn} found that $k$NN can improve and calibrate fine tuned language models. SetFit~\cite{tunstall2022setfit} has reached strong few-shot results by adapting a sentence encoder through contrastive learning, but it still requires training for the encoder and a classification head.
 
-In mental health, nearest-neighbour retrieval over message embeddings has been used for suicide
-risk prediction on social media~\cite{fabregat2022clpsych}. Text embeddings with a light classifier
-beat GPT-4o for depression detection from patient narratives~\cite{lho2025jama}.
+In mental health research, nearest neighbour retrieval over message embeddings has been applied to predict suicide risk on social media~\cite{fabregat2022clpsych}. For depression detection in patient narratives, text embeddings paired with a lightweight classifier outperformed GPT-4o~\cite{lho2025jama}.
 
-Embeddings also have a known weakness. Sentence encoders often give a sentence and its negation a
-very high similarity~\cite{chiang2023heros,cao2025negation}. This matters in clinical screening.
-``I have never tried to hurt myself'' and ``I tried to hurt myself'' must not be treated as the same.
-Any embedding-based screening tool must be built and checked with this in mind.
+Embeddings have a well-known limitation: sentence encoders often assign very high similarity scores to a sentence and its negation~\cite{chiang2023heros,cao2025negation}. This is important in clinical screening. ``I have never tried to hurt myself'' and ``I tried to hurt myself'' must not be treated as equivalent. Any screening tool based on embeddings should be designed and evaluated keeping this limitation in mind.
 
 \subsection{Research gap and research questions}
 
-Table~\ref{tab:gap} sums up the most relevant work. Three gaps stand out. First, almost all mental
-health and BPD classifiers are trained or fine-tuned for their task. The few retrieval-based
-systems use social media posts, not structured clinical answers. Second, studies rarely report
-effectiveness and computing cost side by side on the same data. So the price of fine-tuning stays
-hidden. Third, nobody has looked at why semantic search works or fails on structured interview data,
-where several questions share the same emotional words. These gaps leave one basic question open:
-\emph{do we really need to fine-tune a language model for a clinical classification task?}
+Table~\ref{tab:gap} brings together the most relevant studies and from these three gaps become clear. First, nearly all mental health and BPD classifiers are trained or fine tuned for a specific task. The few retrieval based systems rely on social media posts rather than structured clinical responses. Second, studies rarely compare effectiveness and computational cost using the same data which keeps the fine tuning cost unclear. Third, no one has examined why semantic search works or fails on structured interview data, where different questions may use similar emotional language. These gaps leave a fundamental question unanswered: do we really need to fine-tune a language model for a clinical classification task?
 
 \begin{table}[H]
 \centering
@@ -275,29 +167,22 @@ Lho et al.~\cite{lho2025jama} & Patient narratives & Embeddings + XGBoost vs.\ L
 \end{tabular}}
 \end{table}
 
-We address the gap with three research questions.
-\begin{description}[leftmargin=1.2cm,style=nextline,itemsep=2pt]
-  \item[RQ1] Can a training-free semantic search classifier reach the BPD sensitivity of fine-tuned
-             transformer encoders on structured clinical interview answers?
-  \item[RQ2] What does each paradigm cost in training time, inference time and storage? What does
-             the training-free approach give up in return?
-  \item[RQ3] Which design decisions make semantic search work for criterion-structured clinical
-             data?
-\end{description}
+\rev{We address the gap with three research questions. RQ1 asks whether a training-free semantic
+search classifier can reach the BPD sensitivity of fine-tuned transformer encoders on structured
+clinical interview answers. RQ2 asks what each paradigm costs in training time, inference time and
+storage, and what the training-free approach gives up in return. RQ3 asks which design decisions
+make semantic search work for criterion-structured clinical data.}
 
-We use fine-tuned encoders (66M to 184M parameters) as the comparison point. The literature above
-shows that they are still the strongest practical classifiers. They usually match or beat prompted
-LLMs on classification. If a training-free method can come close to them, it is a fair candidate
-to replace the fine-tuning of larger models too.
+We use fine-tuned encoders with 66M to 184M parameters as our baseline, since the literature above shows that they remain the strongest practical classifiers. They usually match or outperform prompted LLMs on classification. So, if a training free method can get close, it might be a good alternative to replace the fine-tuning of larger models.
 
 % =============================================================================
 % 3. DATASET
 % =============================================================================
 \section{The BPDQAC Dataset}\label{sec:dataset}
 
-\bpdqac{} was built for BPD screening from structured interview answers. The interview has 14
-questions. We wrote them with guidance from the \dsmv{}~\cite{dsm} and with help from psychologists
-and psychiatrists. Nine open-ended questions cover the nine Criterion A symptoms: abandonment
+\rev{\bpdqac{}~\cite{khan2026bpdqac} is a publicly available dataset for BPD screening from
+structured interview answers.} \rev{The dataset has 14 interview questions, written} with guidance
+from the \dsmv{}~\cite{dsm} and with help from psychologists and psychiatrists. Nine open-ended questions cover the nine Criterion A symptoms: abandonment
 avoidance, unstable relationships, identity disturbance, impulsive behaviour, suicidal and
 self-harm behaviour, affective instability, chronic emptiness, inappropriate anger, and paranoid
 ideation or dissociation. Five yes/no questions cover the general personality disorder Criteria B
@@ -337,10 +222,13 @@ validation and test sets are the same for both paradigms. We never augmented the
 225 Normal, 67 BPD and 41 Inconclusive answers, 37 per question. Each paradigm then gets a training
 view that suits it.
 \begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \textbf{Fine-tuning view (5,238 answers).} We augmented the minority classes of the
-        training split until each class had 1,746 examples (Figure~\ref{fig:aug}). Balance is set
-        over the whole training set. A fine-tuned model learns one decision boundary for all
-        questions, so this is the natural choice.
+  \item \textbf{Fine-tuning view (4,279 answers).} We augmented the two minority classes of the
+        training split. BPD answers grew from 538 to 1,612, and Inconclusive answers from 308 to 921.
+        The 1,746 Normal answers stayed as they were. The minority classes were small to begin with.
+        Augmenting them too much would fill the set with redundant, near-duplicate samples. So we
+        stopped at about three times their original size. This reduces the imbalance but does not
+        remove it. We did not balance each question separately, because a fine-tuned model learns one
+        decision boundary for all questions.
   \item \textbf{Retrieval view (4,050 answers).} \vbri{} votes \emph{inside} one question at a time.
         So balance is set \emph{per question}. Each of the nine databases holds exactly 150 Normal,
         150 BPD and 150 Inconclusive answers. We sub-sampled Normal answers and filled the minority
@@ -348,15 +236,8 @@ view that suits it.
         augmented (651 back-translation, 633 paraphrase, 516 synonym substitution).
 \end{itemize}
 No augmented text was made from a validation or test answer. A few very short, generic answers
-(such as ``nothing significant'') appear in both the training and test sets. There are five such
-texts, found in 14 training rows.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.7\textwidth]{figures/data_analysis/10_train_augmentation_comparison.png}
-\caption{Training-split class balance before and after augmentation (fine-tuning view).}
-\label{fig:aug}
-\end{figure}
+(such as ``nothing significant'') appear in both the training and test sets. They are found in
+14 training rows.
 
 % =============================================================================
 % 4. METHODOLOGY
@@ -387,8 +268,9 @@ strongest comparison for a training-free method.
 Figure~\ref{fig:baseline_workflow} shows the baseline workflow of our project. It has two parts. The
 top row covers the data work. The bottom row covers model training and evaluation.
 
-The data work starts with the questionnaire. We prepared it together with psychologists and
-psychiatrists. We then collected answers from the participants. Experts checked every label. Then
+The data work starts with the questionnaire. \rev{It was prepared together with psychologists and
+psychiatrists, answers were collected from the participants, and experts checked every label, as
+part of the \bpdqac{} work~\cite{khan2026bpdqac}.} Then
 semi-supervised learning spread these labels to the rest of the data (Section~\ref{sec:dataset}).
 Next comes text cleaning. We make the text lower case and remove extra special characters. We expand
 contractions. We replace common slang with the help of a hand-made dictionary. NLP preprocessing
@@ -400,7 +282,7 @@ weighted cross-entropy loss during development. The results here use the augment
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.98\textwidth]{figures/methodology_workflow_v4.png}
-\caption{Baseline methodology workflow of the project. The upper row shows dataset construction and
+\caption{Baseline methodology workflow of the project. The upper row shows dataset construction\rev{~\cite{khan2026bpdqac}} and
 preparation. The lower row shows model training, evaluation and deployment. This paper uses the
 transformer track and the model evaluation step.}
 \label{fig:baseline_workflow}
@@ -422,7 +304,7 @@ network is trained with cross-entropy loss. For T5, the input is written as a pr
 \texttt{trinary classification: <question> </s> <answer>}, and the model generates the label.
 
 \paragraph{Training decisions.}
-We trained all models with the Hugging Face \texttt{Trainer} on the 5,238-answer augmented split.
+We trained all models with the Hugging Face \texttt{Trainer} on the 4,279-answer augmented split.
 We allowed at most 15 epochs. The effective batch size was 16 (we used gradient accumulation where
 memory was short). The learning rate was $5\times10^{-6}$ for BERT, DistilBERT, RoBERTa, ELECTRA
 and XLNet. It was $2\times10^{-5}$ for DeBERTa-v3 and ModernBERT, and $5\times10^{-5}$ for T5.
@@ -461,8 +343,8 @@ encoders (question+answer vs.\ answer-only accuracy: BGE 45.7\% vs.\ 65.5\%, Pub
 61.6\%, MiniLM 59.5\% vs.\ 60.7\%). MPNet was the exception (67.6\% vs.\ 64.3\%).
 
 \paragraph{Step 2: one vector database per criterion (decision: isolation).}
-Our first version kept all answers in one pooled index. It failed. Answers to different questions
-share the same emotional words, such as ``empty'', ``hurt'', ``alone'' and ``angry''. So an answer
+Our first version kept all answers in one pooled index\rev{, and it performed poorly because answers
+to different questions} share the same emotional words, such as ``empty'', ``hurt'', ``alone'' and ``angry''. So an answer
 about anger often pulled neighbours from the emptiness or mood-instability questions. We now build
 nine separate databases, $VDB_1$ to $VDB_9$. Each new answer goes only to the database of its own
 question. In a structured interview the question is always known. So this routing is exact and
@@ -547,12 +429,16 @@ report both the asymptotic and the exact binomial $p$-values.
 
 \subsection{How the fine-tuned models learned}
 
-Figure~\ref{fig:loss} shows the training and validation loss of each fine-tuned model. For most
-models, the training loss keeps falling. The validation loss stops improving after 2 to 6 epochs.
-This is the usual sign of overfitting on a small dataset. Early stopping kept the best checkpoint
-(dotted line). ModernBERT reached its best validation loss after only two epochs. DeBERTa-v3 did not
-learn. Its training loss stayed almost flat, and it predicted every test answer as Normal. T5 has
-a different loss scale because it uses a generative sequence loss.
+% Figure~\ref{fig:loss} shows the training and validation loss of each fine-tuned model. For most
+% models, the training loss keeps falling. The validation loss stops improving after 2 to 6 epochs.
+% This is the usual sign of overfitting on a small dataset. Early stopping kept the best checkpoint
+% (dotted line). ModernBERT reached its best validation loss after only two epochs. DeBERTa-v3 did not
+% learn. Its training loss stayed almost flat, and it predicted every test answer as Normal. T5 has
+% a different loss scale because it uses a generative sequence loss.
+
+Figure~\ref{fig:loss} shows the training and validation loss of each fine-tuned model. The training loss keeps falling while the validation stops improving after 2-6 epochs. It's a common sign of overfitting on a small dataset. Early stopping preserved the best checkpoint. It took only two epochs for ModernBERT to reach its best validation loss. The flat loss curve for DeBERTa-v3 indicates the model could not learn at all and predicted normal for every answer. T5 shows a different loss scale because it uses a generative sequence loss.
+
+
 
 \begin{figure}[H]
 \centering
@@ -563,11 +449,20 @@ testing.}
 \label{fig:loss}
 \end{figure}
 
-Table~\ref{tab:encoder_results} and Figure~\ref{fig:ft_cm} give the test results. ModernBERT is the
-best model. It has 85.89\% accuracy, 80.25\% macro F1 and 86.57\% BPD sensitivity. It was also the
-fastest to train (179\,s). ELECTRA reached the same BPD sensitivity with slightly lower accuracy.
-A bigger model is not always better. DeBERTa-v3 is the largest, and it collapsed to the majority
-class. T5-small failed to separate the classes.
+% Table~\ref{tab:encoder_results} and Figure~\ref{fig:ft_cm} give the test results. ModernBERT is the
+% best model. It has 85.89\% accuracy, 80.25\% macro F1 and 86.57\% BPD sensitivity. It was also the
+% fastest to train (179\,s). ELECTRA reached the same BPD sensitivity with slightly lower accuracy.
+% A bigger model is not always better. DeBERTa-v3 is the largest, and it collapsed to the majority
+% class. T5-small failed to separate the classes.
+
+
+
+
+The test result shown in Table~\ref{tab:encoder_results} and Figure~\ref{fig:ft_cm} reveals that ModernBERT is the best performing model with an accuracy of 85.89\% and BPD sensitivity of 86.57\%. It also took the lowest training time (179\,s). ELECTRA also achieved the same BPD sensitivity but has slightly lower accuracy. Bigger is not always better, as DeBERTa-v3 the largest model collapsed to the majority class. T5-small also failed to separate the classes. 
+
+
+
+
 
 \begin{table}[H]
 \centering
@@ -606,14 +501,21 @@ the other two classes.}
 
 \subsection{Choosing the encoder and the input text}\label{sec:encoder_text}
 
-We first compared four frozen encoders, each with two input texts: question plus answer, and the
-answer alone. All eight runs used one pooled index of the 4,279 augmented training answers and the
-same 333 test answers. The $k=3$ nearest neighbours voted, with inverse-frequency class weights.
-For BGE, each query also carried a short instruction prefix. Figure~\ref{fig:encoder_text} shows
-the results. With the answer alone, BGE was the best encoder (65.47\% accuracy, 57.07\% macro F1).
-MPNet followed in accuracy (64.26\%), then PubMedBERT (61.56\%) and MiniLM (60.66\%). The highest
-score of all eight runs came from MPNet with question plus answer (67.57\% accuracy, 57.28\% macro
-F1), slightly above BGE with the answer alone.
+% We first compared four frozen encoders, each with two input texts: question plus answer, and the
+% answer alone. All eight runs used one pooled index of the 4,279 augmented training answers and the
+% same 333 test answers. The $k=3$ nearest neighbours voted, with inverse-frequency class weights.
+% For BGE, each query also carried a short instruction prefix. Figure~\ref{fig:encoder_text} shows
+% the results. With the answer alone, BGE was the best encoder (65.47\% accuracy, 57.07\% macro F1).
+% MPNet followed in accuracy (64.26\%), then PubMedBERT (61.56\%) and MiniLM (60.66\%). The highest
+% score of all eight runs came from MPNet with question plus answer (67.57\% accuracy, 57.28\% macro
+% F1), slightly above BGE with the answer alone.
+
+
+
+The study compared four frozen encoders with two input texts: question plus answer, and the answer alone. All eight runs used one pooled index of the 4,279 augmented training answers and the same 333 test answers. The $k=3$ nearest neighbours voted, with inverse-frequency class weights. For BGE, each query also carried a short instruction prefix. Figure~\ref{fig:encoder_text} shows the results. With the answer alone, BGE was the best encoder (65.47\% accuracy, 57.07\% macro F1). MPNet followed in accuracy (64.26\%), then PubMedBERT (61.56\%) and MiniLM (60.66\%). The highest score of all eight runs came from MPNet with question plus answer (67.57\% accuracy, 57.28\% macro F1), slightly above BGE with the answer alone.
+
+
+
 
 \begin{figure}[H]
 \centering
@@ -623,23 +525,44 @@ vote, $N=333$). (a) Accuracy. (b) Macro F1.}
 \label{fig:encoder_text}
 \end{figure}
 
-Adding the question text lowered both accuracy and macro F1 for three of the four encoders. The
-drop was large for BGE, from 65.47\% to 45.65\% accuracy. It was small for PubMedBERT (61.56\% to
-59.46\%) and MiniLM (60.66\% to 59.46\%), where it amounts to only a few test answers. MPNet moved
-the other way, from 64.26\% to 67.57\%. So the effect depends on the encoder. A likely reason for
-the drop is that all answers to one question share the same question text, which pulls their
-vectors together and hides the differences between the answers. We did not test this explanation
-directly. Since \vbri{} uses BGE, it encodes the answer alone.
+% Adding the question text lowered both accuracy and macro F1 for three of the four encoders. The
+% drop was large for BGE, from 65.47\% to 45.65\% accuracy. It was small for PubMedBERT (61.56\% to
+% 59.46\%) and MiniLM (60.66\% to 59.46\%), where it amounts to only a few test answers. MPNet moved
+% the other way, from 64.26\% to 67.57\%. So the effect depends on the encoder. A likely reason for
+% the drop is that all answers to one question share the same question text, which pulls their
+% vectors together and hides the differences between the answers. We did not test this explanation
+% directly. Since \vbri{} uses BGE, it encodes the answer alone.
+
+
+
+
+\rev{A decrease in performance} can be observed when question text is added to input. The drop was significant for BGE, from 65.47\% to 45.65\% accuracy. It was small for PubMedBERT (61.56\% to 59.46\%) and MiniLM (60.66\% to 59.46\%). MPNet showed the most improvement, from 64.26\% to 67.57\%. The effect of adding question text depends on the encoder. The reason behind the drop is that all answers has the same question text, which pulls their vectors together and hides the differences between the answers. Since \vbri{} uses BGE, it encodes the answer alone.
+
+
+
+
+
 
 \subsection{Why naive semantic search fails: cross-criterion contamination}
 
-The simplest semantic search classifier uses one pooled BGE index over all questions. It reaches
-only 67.87\% accuracy and 59.52\% macro F1 (Table~\ref{tab:master}). Figure~\ref{fig:contam}b shows
-why. On average, 35.7\% of the five retrieved neighbours come from a \emph{different} question than
-the query. For abandonment (Q1) it is 44.3\%. These neighbours carry labels that were given for a
-different symptom. So part of the vote is based on the wrong evidence. A different encoder does
-not fix this. All pooled dense and lexical baselines show 34.8\% to 38.2\% contamination. Their
-accuracy stays between 59.8\% and 67.9\%. The problem is the structure of the index, not the encoder.
+% The simplest semantic search classifier uses one pooled BGE index over all questions. It reaches
+% only 67.87\% accuracy and 59.52\% macro F1 (Table~\ref{tab:master}). Figure~\ref{fig:contam}b shows
+% why. On average, 35.7\% of the five retrieved neighbours come from a \emph{different} question than
+% the query. For abandonment (Q1) it is 44.3\%. These neighbours carry labels that were given for a
+% different symptom. So part of the vote is based on the wrong evidence. A different encoder does
+% not fix this. All pooled dense and lexical baselines show 34.8\% to 38.2\% contamination. Their
+% accuracy stays between 59.8\% and 67.9\%. The problem is the structure of the index, not the encoder.
+
+
+
+
+
+
+The simplest semantic search would be to use one pooled BGE index for all questions. It reaches only 67.87\% accuracy and 59.52\% macro F1 (Table~\ref{tab:master}). Figure~\ref{fig:contam}b shows why. On average, 35.7\% of the five retrieved neighbours come from a \emph{different} question than the query. For abandonment (Q1) it is 44.3\%. These neighbours carry labels for different symptoms. So part of the vote is based on the wrong evidence. A different encoder could not fix this. All pooled dense and lexical baselines show 34.8\% to 38.2\% contamination. Their accuracy stays between 59.8\% and 67.9\%. The problem is the structure of the index, not the encoder.
+
+
+
+
 
 \begin{figure}[H]
 \centering
@@ -652,15 +575,27 @@ by design.}
 
 \subsection{What makes semantic search work: a $2\times2$ ablation}
 
-Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} separate the two design decisions. First,
-take the original training data, which is unbalanced inside each criterion. Isolating the criteria
-barely helps here (65.47\% to 65.77\% accuracy). The vote inside each small database is dominated by
-its majority class. Balancing the pooled store alone helps a little (67.87\%). Only the two
-together give a large gain: 72.67\% accuracy and 85.07\% BPD sensitivity. The two decisions fix two
-different problems. One is evidence from the wrong criterion. The other is an unfair class prior.
-Each one is weak without the other. Compared with the balanced pooled store, the gain is
-statistically significant (McNemar: 29 answers fixed and 13 broken, $\chi^2=5.36$, $p=0.021$;
+% Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} separate the two design decisions. First,
+% take the original training data, which is unbalanced inside each criterion. Isolating the criteria
+% barely helps here (65.47\% to 65.77\% accuracy). The vote inside each small database is dominated by
+% its majority class. Balancing the pooled store alone helps a little (67.87\%). Only the two
+% together give a large gain: 72.67\% accuracy and 85.07\% BPD sensitivity. The two decisions fix two
+% different problems. One is evidence from the wrong criterion. The other is an unfair class prior.
+% Each one is weak without the other. Compared with the balanced pooled store, the gain is
+% statistically significant (McNemar: 29 answers fixed and 13 broken, $\chi^2=5.36$, $p=0.021$;
+% exact $p=0.020$).
+
+
+
+
+
+Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} show the effect of two design choices. First, take the original unbalanced training data for each criterion. Isolating the criteria barely helps here (65.47\% to 65.77\% accuracy). Because its dominated by its majority class. Balancing the pooled store alone helps a little (67.87\%). Only Combining Them gives a large gain 72.67\% accuracy and 85.07\% BPD sensitivity. The two design decision solves two \rev{separate} problems. One is evidence from wrong criterion polluting the neighbours. The other is \rev{class imbalance inside each database, which pushes the vote toward the class with the most stored answers}. Each one is incomplete without the other. Compared with the balanced pooled store, the gain is statistically significant (McNemar: 29 answers fixed and 13 broken, $\chi^2=5.36$, $p=0.021$;
 exact $p=0.020$).
+
+
+
+
+
 
 \begin{table}[H]
 \centering
@@ -694,13 +629,24 @@ one of the two key decisions (isolation and balance). Orange bars have both.}
 \label{fig:ablation}
 \end{figure}
 
-The two optional steps add little. The uncertainty margin changes six predictions. Three are fixed
-and three are broken (exact McNemar $p=1.00$). It moves them into the Inconclusive class. This
-raises Inconclusive recall from 39.0\% to 46.3\%, and macro F1 by 1.25 points. The C-SSRS rule fired
-on exactly one test answer. It was a true suicide-attempt disclosure (``I did try to hang myself
-from the ceiling fan'') that the vote had called Normal. It fired on no Normal or Inconclusive
-answer. One correct override cannot prove that the rule works. But it shows why a safety check makes
-sense for the most critical criterion.
+% The two optional steps add little. The uncertainty margin changes six predictions. Three are fixed
+% and three are broken (exact McNemar $p=1.00$). It moves them into the Inconclusive class. This
+% raises Inconclusive recall from 39.0\% to 46.3\%, and macro F1 by 1.25 points. The C-SSRS rule fired
+% on exactly one test answer. It was a true suicide-attempt disclosure (``I did try to hang myself
+% from the ceiling fan'') that the vote had called Normal. It fired on no Normal or Inconclusive
+% answer. One correct override cannot prove that the rule works. But it shows why a safety check makes
+% sense for the most critical criterion.
+
+
+
+
+Gain from the two optional steps were little. The uncertainty margin changes six predictions. Three are fixed and three are broken (exact McNemar $p=1.00$). It moves them into the Inconclusive class. \rev{This improved} Inconclusive class from 39.0\% to 46.3\%, and macro F1 by 1.25 points. The C-SSRS rule fired on exactly one test \rev{answer}. It was a suicide-attempt (``I did try to \rev{hang} myself from the ceiling fan'') that the vote had called normal. It never fired in Normal or Inconclusive class. One correct override cannot prove that the rule works. But it shows rules like this can find common pattern and which can further \rev{improve} the performance of the proposed VBRI method.
+
+
+
+
+
+
 
 Figure~\ref{fig:ksweep} shows that the choice of $k$ is not delicate. \vbri{} beats the pooled store
 for every $k$ from 1 to 7. The best range is $k=3$ to 5. For larger $k$, the isolated databases
@@ -772,20 +718,31 @@ best fine-tuned models. On accuracy and macro F1, it sits between them and the b
 Three findings stand out.
 
 \textbf{(1) On BPD sensitivity, semantic search is close to fine-tuning (RQ1).} With no training,
-\vbri{} finds 57 of the 67 BPD answers (85.07\%). ModernBERT and ELECTRA find 58. RoBERTa and XLNet
-also find 57. With the C-SSRS rule, \vbri{} finds 58. It does better than BERT-base (80.60\%) and
-DistilBERT (83.58\%) on this metric.
+\vbri{} finds 57 of the 67 BPD answers (85.07\%). ModernBERT and ELECTRA find one extra 58. RoBERTa and XLNet
+also find 57. But With the C-SSRS rule, \vbri{} finds 58. It does better than BERT-base (80.60\%) and
+DistilBERT (83.58\%) on this metric. We put more importance on this \rev{metric because it is crucial for BPD} detection.
 
-\textbf{(2) On overall accuracy, fine-tuning still wins by a clear margin.} ModernBERT is 13.2
-points more accurate (85.89\% vs.\ 72.67\%). Its macro F1 is 17.3 points higher. The confusion
-matrices in Figure~\ref{fig:h2h} show where the gap comes from. \vbri{} labels 41 Normal answers as
-BPD (ModernBERT: 17). It also finds fewer Inconclusive answers (16 vs.\ 29). Semantic search is
-good at finding answers that \emph{sound like} BPD answers. A trained decision boundary is better at
-separating ordinary distress and vague answers from true pathology.
+% \textbf{(2) On overall accuracy, fine-tuning still wins by a clear margin.} ModernBERT is 13.2
+% points more accurate (85.89\% vs.\ 72.67\%). Its macro F1 is 17.3 points higher. The confusion
+% matrices in Figure~\ref{fig:h2h} show where the gap comes from. \vbri{} labels 41 Normal answers as
+% BPD (ModernBERT: 17). It also finds fewer Inconclusive answers (16 vs.\ 29). Semantic search is
+% good at finding answers that \emph{sound like} BPD answers. A trained decision boundary is better at
+% separating ordinary distress and vague answers from true pathology.
+
+
+
+
+
+\textbf{(2) On overall accuracy, fine-tuning performs better than VBRI.} ModernBERT is 13.2 points more accurate. The confusion \rev{matrices in} Figure~\ref{fig:h2h} show \rev{where} the gap comes from. \vbri{} labels 41 Normal answers as BPD (ModernBERT:17). It also finds fewer Inconclusive answers (16 vs. \ 29). Semantic search is good at finding answers that \emph{sound like} BPD answers. A trained decision boundary is better at separating ordinary distress and vague answers from true pathology.
+
+
+
+
+
 
 \textbf{(3) Structure matters more than the encoder.} Every pooled baseline stays below 68\%
 accuracy and 75\% BPD sensitivity, whatever its encoder. The same BGE encoder gains about 5 points
-of accuracy and 10 points of BPD sensitivity from isolation and balance alone.
+of accuracy and 10 points of BPD sensitivity from isolation and balance alone. But as the encoder used to generate the embedding for semantic search was not a emotional aware encoder thus we strongly believe considering encoder that is emotionally aware can reduce this gap significantly.
 
 \begin{figure}[H]
 \centering
@@ -837,17 +794,38 @@ logarithmic scales.}
 \label{fig:cost}
 \end{figure}
 
-The biggest saving is in \emph{building} the classifier. Fine-tuning took 3 to 18 minutes per model
-on a GPU. Finding a good setup needed many such runs. We tried three learning rates and three ways
-of handling class imbalance. We also repeated runs for unstable models such as DeBERTa. \vbri{}
-needs one pass of the frozen encoder over 4,050 answers. This took 12.25\,s. There are no gradient
-updates, and no search over learning rate or number of epochs. That is about 15 times faster than
-the quickest fine-tuning run. It is about 87 times faster than BERT or ELECTRA.
+% The biggest saving is in \emph{building} the classifier. Fine-tuning took 3 to 18 minutes per model
+% on a GPU. This is already a favourable case for fine-tuning: the encoders were small (60M to 184M
+% parameters), and because the dataset was small, early stopping ended training after only 2 to 6
+% epochs. Even so, finding a good setup needed many such runs. We tried three learning rates and three
+% ways of handling class imbalance. We also repeated runs for unstable models such as DeBERTa. \vbri{}
+% needs one pass of the frozen encoder over 4,050 answers. This took 12.25\,s. There are no gradient
+% updates, and no search over learning rate or number of epochs. That is about 15 times faster than
+% the quickest fine-tuning run. It is about 87 times faster than BERT or ELECTRA. We expect the gap to
+% widen for larger datasets and models, where fine-tuning cost grows with the number of samples,
+% epochs and model size, and is repeated for every configuration tried. We did not test this scale, so
+% we present it as a hypothesis for future work.
 
-The task-specific \emph{storage} is 48 times smaller than a ModernBERT checkpoint (12.4\,MB vs.\
-596\,MB). The encoder is shared and frozen. So a second screening task needs a second small index,
-not a second copy of a large model. When clinicians label new answers, we insert rows. We do not
-retrain.
+
+
+The biggest saving is in \emph{building} the classifier. Fine-tuning took 3 to 18 minutes per model on GPU. This is already a favourable case for fine-tuning. Small encoders (60M to 184M parameters) trained on a small dataset, where early stopping ended training after only 2 to 6 epochs. Even so, finding a good setup needed many such runs. We explored three learning rate and three class imbalance handling technique. We also repeated runs for unstable models such as DeBERTa. \vbri{} needs one pass of the frozen  encoder over 4,050 answers. This took 12.25\,s. There are no gradient updates, and no search over learning rate or number of epochs. that is about 15 times faster than the quickest fine-tuning run. It is about 87 times faster than BERT or ELECTRA. We expect the gap to widen for larger datasets and models, where fine-tuning cost grows with the number of samples, epochs and model size. Which is repeated for every configuration tried. We did not test this scale, so we present it as a hypothesis for future work. 
+
+
+
+
+
+
+
+% The task-specific \emph{storage} is 48 times smaller than a ModernBERT checkpoint (12.4\,MB vs.\
+% 596\,MB). The encoder is shared and frozen. So a second screening task needs a second small index,
+% not a second copy of a large model. When clinicians label new answers, we insert rows. We do not
+% retrain.
+
+
+The task-specific \emph{storage} is 48 times smaller than a ModernBERT checkpoint (12.4\,MB vs .\ 596\,MB). The encoder is shared and frozen. So a second screening task needs a second small index not a second copy of the large model. when clinicians labels new answers, we \rev{insert} rows. we do not retrain the model. This highlights the flexibility of the method.
+
+
+
 
 At \emph{inference}, \vbri{} needs 2.39\,ms per answer. Only 0.08\,ms of that is the search itself.
 It is 1.7 times faster than ModernBERT, and about 4 times faster than ELECTRA or BERT. The search
@@ -916,12 +894,23 @@ margin moves a few uncertain answers into the Inconclusive class.}
 
 \subsection{Explainability: every decision comes with its evidence}
 
-\vbri{} classifies by retrieval. So each prediction can be shown with the stored answers that
-produced it. Table~\ref{tab:vignettes} gives three test cases. In the first, the pooled store called
-a healthy answer BPD. Three of its five neighbours came from other questions. \vbri{} retrieved
-only paranoia and dissociation answers, and got it right. In the second, an evasive answer gave
-nearly equal class scores. It was flagged as Inconclusive. A fine-tuned model can only give
-explanations after the fact. For \vbri{}, the explanation is the evidence that was actually used.
+% \vbri{} classifies by retrieval. So each prediction can be shown with the stored answers that
+% produced it. Table~\ref{tab:vignettes} gives three test cases. In the first, the pooled store called
+% a healthy answer BPD. Three of its five neighbours came from other questions. \vbri{} retrieved
+% only paranoia and dissociation answers, and got it right. In the second, an evasive answer gave
+% nearly equal class scores. It was flagged as Inconclusive. A fine-tuned model can only give
+% explanations after the fact. For \vbri{}, the explanation is the evidence that was actually used.
+
+
+
+
+\vbri{} classifies by retrieval. So each prediction can be shown with the stored answers that produced it. Table~\ref{tab:vignettes} gives three test cases. In the first, the pooled store called a healthy answer BPD. Three of its five neighbours came from other questions. \vbri{} retrieved only paranoia and dissociation answers, and got it right. In the second, an evasive answer gave nearly equal class scores. It was flagged as Inconclusive. A fine-tuned model can only give \rev{explanations} after the fact. for \vbri{}, the \rev{explanation} is the evidence that was actually used.
+
+
+
+
+
+
 
 \begin{table}[H]
 \centering
@@ -993,16 +982,24 @@ tested here.
 % =============================================================================
 \section{Discussion}\label{sec:discussion}
 
-\paragraph{So, do we need to fine-tune?}
-It depends on what the classifier is for. Say the goal is the highest overall accuracy on all three
-classes. Then yes. In our tests, a fine-tuned encoder is 13 points more accurate than semantic
-search. It also separates Inconclusive answers much better. Now say the goal is a first-line screen
-that rarely misses a BPD answer. It should be built in seconds. It should run on modest hardware and
-update without retraining. A clinician should be able to see why it decided what it did. Then no. A
-frozen embedding model with a well-built vector database reaches the same range of sensitivity as
-the fine-tuned models (85.07\% vs.\ 86.57\%). It costs a small part of the price. So we do not
-claim that semantic search replaces fine-tuning everywhere. We see it as a strong, practical default
-for sensitivity-driven screening. Fine-tuning fits cases where its extra accuracy is worth the cost.
+% \paragraph{So, do we need to fine-tune?}
+% It depends on what the classifier is for. Say the goal is the highest overall accuracy on all three
+% classes. Then yes. In our tests, a fine-tuned encoder is 13 points more accurate than semantic
+% search. It also separates Inconclusive answers much better. Now say the goal is a first-line screen
+% that rarely misses a BPD answer. It should be built in seconds. It should run on modest hardware and
+% update without retraining. A clinician should be able to see why it decided what it did. Then no. A
+% frozen embedding model with a well-built vector database reaches the same range of sensitivity as
+% the fine-tuned models (85.07\% vs.\ 86.57\%). It costs a small part of the price. So we do not
+% claim that semantic search replaces fine-tuning everywhere. We see it as a strong, practical default
+% for sensitivity-driven screening. Fine-tuning fits cases where its extra accuracy is worth the cost.
+
+
+\paragraph{So, do we need to fine-tune?} It depends on what the classifier is for. If the goal is achieving the highest accuracy. Then yes, In our tests, a fine-tuned encoder is 13 points more accurate than semantic search. It also separate Inconclusive answers much better. Now say the goal is a first-line screen that rarely misses a BPD answer. It should be built in seconds. It should run on modest hardware and update without retraining. A clinician should be able to see why it decided what it did. Then no. A frozen embedding model with a well-built vector database reaches the same range of sensitivity as the fine-tuned models  (85.07\% vs.\ 86.57\%). It costs a small part of the price. So we do not claim that semantic search replaces fine-tuning everywhere. We see it as a strong \rev{practical} default for sensitivity-driven screening. Fine-tuning fits cases where its extra accuracy is worth the cost.
+
+
+
+
+
 
 \paragraph{The index structure is the model.}
 The most useful lesson is about \emph{how} to use semantic search for classification. A single
@@ -1024,30 +1021,28 @@ important next step.
 
 \paragraph{Limitations.}
 This study has several limits. They should be addressed before any clinical use.
-\begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \emph{Selection on the held-out split.} We chose $k$, the margin, the threshold and the
-        C-SSRS rule while looking at the held-out results. We reduced the effect in two ways. The raw
-        configuration is the main result. And $k=3$ to 7 gives similar results. Still, all \vbri{}
-        numbers should be confirmed with settings fixed on the validation set, and with a fresh
-        test set.
-  \item \emph{Negation and short disclosures.} \vbri{} raw made 91 errors. Of these, 41 were Normal
-        answers labelled BPD. Of those 41, 23 contain an explicit negation (``never'', ``not'',
-        ``nothing''). Their embeddings sit close to the affirmative versions. This is a known
-        weakness of sentence encoders~\cite{chiang2023heros,cao2025negation}. Most of the others
-        describe ordinary distress, for example anger at a real harassment incident, in the same
-        words that pathological answers use. Negation-aware encoders or a light negation filter are
-        natural fixes.
-  \item \emph{One dataset, one language, one domain.} \bpdqac{} is a single English dataset with 362
-        mostly student participants. The test set has 333 answers. With 67 BPD test answers, a
-        one-answer difference in sensitivity is 1.5 points. Splits are at answer level. So one
-        participant can have answers in both the training and test sets, for different questions.
-  \item \emph{Augmented examples in the store.} Of the 4,050 stored answers, 1,800 are augmented
-        texts. For rare classes, such as BPD answers to Q5, most stored examples are augmented. Their
-        quality directly affects retrieval.
-  \item \emph{Hardware.} All timings come from a Tesla T4 GPU. We did not measure CPU or mobile
-        hardware. We expect the advantage of avoiding training to grow there, but this must still
-        be shown.
-\end{itemize}
+\rev{We chose $k$, the margin, the threshold and the C-SSRS rule while looking at the held-out
+results. We reduced the effect in two ways: the raw configuration is the main result, and $k=3$ to 7
+gives similar results. Still, all \vbri{} numbers should be confirmed with settings fixed on the
+validation set, and with a fresh test set. \vbri{} also struggles with negation and short
+disclosures. \vbri{} raw made 91 errors. Of these, 41 were Normal answers labelled BPD, and 23 of
+those 41 contain an explicit negation (``never'', ``not'', ``nothing''). Their embeddings sit close
+to the affirmative versions, which is a known weakness of sentence
+encoders~\cite{chiang2023heros,cao2025negation}. Most of the others describe ordinary distress, for
+example anger at a real harassment incident, in the same words that pathological answers use.
+Negation-aware encoders or a light negation filter are natural fixes.}
+
+\rev{The data and setup also limit how far the results generalise. \bpdqac{} is a single English
+dataset with 362 mostly student participants, from one domain. The test set has 333 answers, and
+with 67 BPD test answers, a one-answer difference in sensitivity is 1.5 points. Splits are at answer
+level, so one participant can have answers in both the training and test sets, for different
+questions. Of the 4,050 stored answers, 1,800 are augmented texts. For rare classes, such as BPD
+answers to Q5, most stored examples are augmented, and their quality directly affects retrieval.
+The two paradigms also used different training sets. The fine-tuned models used 4,279 augmented
+answers that were not fully balanced, while \vbri{} used 4,050 answers balanced per question, so
+part of the difference between the two methods may come from the data. Finally, all timings come
+from a Tesla T4 GPU. We did not measure CPU or mobile hardware. We expect the advantage of avoiding
+training to grow there, but this must still be shown.}
 
 % =============================================================================
 % 7. CONCLUSION
@@ -1069,11 +1064,17 @@ matters as much as the choice of embedding model.
 
 \section*{Data Availability}
 
-The \bpdqac{} dataset is available at \textless{}repository link\textgreater{} as a CSV file. It
-contains unique identifiers, question texts, participant responses, expert-annotated labels and
-binary indicators for Criteria B through F. The \vbri{} package is provided as supplementary
-material. It includes model artefacts, per-criterion audit files, test predictions and the scripts
-used to make the figures in this paper.
+The \bpdqac{} dataset~\rev{\cite{khan2026bpdqac}} is available at \rev{\url{https://huggingface.co/datasets/ShadmanShafeen/BPDQAC}} as a CSV file.
+
+\section*{\rev{Code Availability}}
+
+\rev{The code is available at
+\url{https://github.com/moonmehedi/Can-semantic-Search-beat-fine-tuning-on-classification}.
+The notebooks are in the \texttt{experiments} folder:
+\texttt{till\_all\_model.ipynb} (data preparation, fine-tuning of the eight encoders and the pooled
+retrieval baselines), \texttt{embedding.ipynb} (\vbri{}, the ablation, calibration, the C-SSRS rule
+and participant-level analysis) and \texttt{final\_baseline\_run.ipynb} (end-to-end run of both
+paradigms with timing measurements).}
 
 \printbibliography
 
